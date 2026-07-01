@@ -1,0 +1,33 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "FreshAudit API",
+    "description": "Enterprise inventory audit and blind counting service.",
+    "version": "1.0.0"
+  },
+  "servers": [{"url": "http://localhost:4000/api"}],
+  "paths": {
+    "/auth/login": {
+      "post": {
+        "summary": "Login user",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"type": "object","properties": {"email": {"type": "string"},"password": {"type": "string"}},"required": ["email","password"]}}}
+        },
+        "responses": {"200": {"description": "User session created"}}
+      }
+    },
+    "/warehouses": {
+      "post": {
+        "summary": "Create warehouse",
+        "security": [{"bearerAuth": []}],
+        "responses": {"200": {"description": "Warehouse created"}}
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {"type": "http","scheme": "bearer","bearerFormat": "JWT"}
+    }
+  }
+}

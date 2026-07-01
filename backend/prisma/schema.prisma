@@ -1,0 +1,136 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String              @id @default(uuid())
+  email          String              @unique
+  password       String
+  name           String
+  role           UserRole
+  warehouses     Warehouse[]         @relation("WarehouseCreatedBy")
+  auditorMaps    AuditorWarehouse[]
+  auditCounts    AuditCount[]
+  auditLogs      AuditLog[]
+  createdTasks   AuditTask[]         @relation("AuditTaskCreatedBy")
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+}
+
+enum UserRole {
+  CENTRAL_ADMIN
+  HUB_AUDITOR
+}
+
+model Warehouse {
+  id            String              @id @default(uuid())
+  name          String
+  location      String
+  createdById   String
+  createdBy     User                @relation("WarehouseCreatedBy", fields: [createdById], references: [id])
+  auditors      AuditorWarehouse[]
+  inventories   Inventory[]
+  auditTasks    AuditTask[]
+  auditSnapshots AuditSnapshot[]
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+}
+
+model AuditorWarehouse {
+  id          String   @id @default(uuid())
+  user        User     @relation(fields: [userId], references: [id])
+  userId      String
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id])
+  warehouseId String
+  assignedAt  DateTime @default(now())
+
+  @@unique([userId, warehouseId])
+}
+
+model Inventory {
+  id             String   @id @default(uuid())
+  sku            String
+  name           String
+  quantity       Int
+  warehouse      Warehouse @relation(fields: [warehouseId], references: [id])
+  warehouseId    String
+  shelfLocation  String
+  lastUpdatedAt  DateTime @updatedAt
+  createdAt      DateTime @default(now())
+  auditSnapshots AuditSnapshot[]
+}
+
+model AuditTask {
+  id               String            @id @default(uuid())
+  taskKey          String            @unique
+  warehouse        Warehouse         @relation(fields: [warehouseId], references: [id])
+  warehouseId      String
+  name             String
+  description      String?
+  targetLocations  String[]
+  targetCategories String[]
+  status           AuditStatus       @default(PENDING)
+  snapshotCreated  Boolean           @default(false)
+  snapshotAt       DateTime?
+  createdBy        User              @relation("AuditTaskCreatedBy", fields: [createdById], references: [id])
+  createdById      String
+
+  snapshots        AuditSnapshot[]
+  auditLogs        AuditLog[]
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+}
+
+enum AuditStatus {
+  PENDING
+  ACTIVE
+  COMPLETED
+  REVIEW
+}
+
+model AuditSnapshot {
+  id              String     @id @default(uuid())
+  auditTask       AuditTask  @relation(fields: [auditTaskId], references: [id])
+  auditTaskId     String
+  warehouse       Warehouse  @relation(fields: [warehouseId], references: [id])
+  warehouseId     String
+  inventory       Inventory  @relation(fields: [inventoryId], references: [id])
+  inventoryId     String
+  itemSku         String
+  itemName        String
+  shelfLocation   String
+  snapshotQuantity Int
+  counts          AuditCount[]
+  createdAt       DateTime   @default(now())
+}
+
+model AuditCount {
+  id              String     @id @default(uuid())
+  auditSnapshot   AuditSnapshot @relation(fields: [auditSnapshotId], references: [id])
+  auditSnapshotId String
+  auditor         User       @relation(fields: [auditorId], references: [id])
+  auditorId       String
+  locationScanned  Boolean   @default(false)
+  skuScanned       Boolean   @default(false)
+  auditedQuantity Int
+  submittedAt     DateTime   @default(now())
+  immutable       Boolean   @default(true)
+}
+
+model AuditLog {
+  id          String    @id @default(uuid())
+  auditTask   AuditTask @relation(fields: [auditTaskId], references: [id])
+  auditTaskId String
+  user        User      @relation(fields: [userId], references: [id])
+  userId      String
+  action      String
+  metadata    Json
+  ipAddress   String?
+  deviceInfo  String?
+  createdAt   DateTime  @default(now())
+}
